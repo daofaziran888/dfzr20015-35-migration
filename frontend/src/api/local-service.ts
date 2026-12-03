@@ -29,7 +29,20 @@ export function listEntries(key: string, filters: Record<string, string> = {}): 
   return { items: matched, total: matched.length, page: 1, size: matched.length }
 }
 
-export function createEntry(key: string, values: Record<string, string>): ActionResult {
+export type EntryIdentity = {
+  /** 迁移出/新建的草稿稳定身份（如 D8），落地记录按它幂等核对 */
+  draftId?: string
+  /** 稳定幂等键 */
+  idempotencyKey?: string
+  /** 原草稿确认凭据令牌，便于凭凭据核对落地 */
+  credentialToken?: string
+}
+
+export function createEntry(
+  key: string,
+  values: Record<string, string>,
+  identity?: EntryIdentity,
+): ActionResult {
   const meta = moduleMeta(key)
   const missing = domainFor(key).validate(values)
   if (missing.length) {
@@ -43,6 +56,10 @@ export function createEntry(key: string, values: Record<string, string>): Action
     status: meta.statuses[0],
     pending: true,
     abnormal: false,
+    // 身份印记：同一草稿的重提/核对始终对应同一条落地记录，避免同内容重复登记。
+    ...(identity?.draftId ? { draftId: identity.draftId } : {}),
+    ...(identity?.idempotencyKey ? { idempotencyKey: identity.idempotencyKey } : {}),
+    ...(identity?.credentialToken ? { credentialToken: identity.credentialToken } : {}),
   }
   saveRows(key, [...rows, entry])
   return { ok: true, message: `${meta.entity}已登记` }

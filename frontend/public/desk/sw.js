@@ -1,10 +1,14 @@
 const prefix = `field-notebook:${self.registration.scope}:`;
-const cacheName = prefix + "7b955c09818d53d5";
+// 版本 2：携带草稿身份的离线队列引擎上线，缓存名随资源版本切换，
+// activate 时会清理同前缀的旧缓存，保证重开拿到新版 main.js / queue-engine.js。
+const cacheName = prefix + "queue-v2-draft-identity-20261203";
 const assets = [
   "./index.html",
   "./desk.css",
   "./main.js",
   "./client.js",
+  "./queue-engine.js",
+  "./queue-panel.js",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png",

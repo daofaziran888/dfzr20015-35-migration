@@ -74,3 +74,29 @@ npm run build
 ## 工作台使用
 
 移动入口 /desk/index.html。使用 HTTPS 或 localhost 首次在线打开。草稿存于 localStorage，确认的日志存于 IndexedDB。支持定位、离线重开及 JSON 导出，数据按设备及站点保留。
+
+## 离线队列 v1 → v2（草稿身份迁移与恢复）
+
+移动入口 `/desk/` 的 IndexedDB 库 `field-notebook-v1` 从版本 1 增量升级到版本 2，Vue 数据层的 `field-patrol-db-sync`（`sync_queue`）同样升级到版本 2。核心实现：
+
+- 移动入口：`frontend/public/desk/queue-engine.js`（零依赖 ESM）+ `queue-panel.js`（队列面板），由 `main.js` 接线；Service Worker 缓存名随 `queue-v2-draft-identity-*` 切换并预缓存新模块。
+- Vue 数据层：`frontend/src/data/idb-store.ts`（v2 迁移、`OfflineQueueRecordV2`、凭据/元数据存储）与 `frontend/src/services/offline-queue.ts`（状态机 + 恢复编排 + 本地数据传输适配器），`sync-service.ts` 改为经由引擎入队/恢复。
+
+迁移与恢复规则（对应现场验收场景 D8 / D9 / 无身份旧操作）：
+
+1. **身份迁移**：v1 记录的 `draftId`/`draftIdentity`/字符串草稿主键（如 `D8`）或配对的确认凭据（内嵌字段、`draft_confirmations` 等凭据存储、`field-notebook-*credentials*` localStorage）可确立草稿身份；迁移后队列记录携带稳定 `draftId` 与派生幂等键 `dq:<draftId>`，原字段完整保留在 `payload` 与 `legacy`。
+2. **待核分流**：没有可确认草稿身份的旧操作一律置 `needs_verification`（页面显示「待核」），**不会**因与 D8/D9 内容相同而匹配身份、标记已上传或提交。
+3. **凭据核对优先**：持有可核实凭据的 D8 在恢复时先调用 `verify` 核对服务端是否真正落地——已落地则置 `succeeded` 且绝不重办；未落地才用迁移出的 D8 身份与同一幂等键续办。D9 以自己的身份独立办理，同内容也互不影响。
+4. **失败可续**：提交前先把 `submitting` 状态、身份与原字段落盘；请求失败置 `failed` 并记录 `lastError`，可通过面板「继续办理」或 `resumeByDraftId` 重试，身份/字段/幂等键不变。
+5. **幂等与兼容**：所有提交带 `Idempotency-Key`/body `idempotencyKey`，服务端按身份去重；已 `synced`/`succeeded` 的旧操作恢复时直接跳过。迁移非破坏、幂等（元数据标记 + 来源去重），v1 存储与字段保留；数据库 `onversionchange` 主动让连接，旧页面占用时给出明确提示。
+6. **传输可替换**：页面默认走 `POST /api/offline-queue/submit` 与 `/api/offline-queue/verify`（可用 `window.__FIELD_QUEUE_CONFIG__ = { apiBase, submitUrl, verifyUrl, fetch }` 改址，或注入 `window.__FIELD_QUEUE_TRANSPORT__`）；自动化/测试可直接向 `createQueueEngine({ transport })` 注入假传输。浏览器内可经 `window.fieldQueue.engine` 调用 `recover()`/`resumeByDraftId()`。
+
+验收场景测试（fake-indexeddb + 假服务，覆盖 D8 已落地/未落地两分支、D9 独立身份、无身份项待核、已成功不重提、失败续办、重开无重复、main.js 端到端接线）：
+
+```bash
+cd frontend
+npm test                 # vitest run，含 src/__tests__/offline-queue-scenario.test.ts
+                         # 与 src/__tests__/desk-queue-engine.test.js、desk-main-integration.test.js
+npm run build            # vue-tsc 类型检查 + vite 构建（public/desk 原样拷入 dist/desk）
+```
+

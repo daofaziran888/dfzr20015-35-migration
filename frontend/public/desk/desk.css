@@ -151,3 +151,151 @@ body main {
   max-width: 620px;
   padding-bottom: max(42px, env(safe-area-inset-bottom));
 }
+
+/* ===== 离线队列（草稿身份 v2） ===== */
+#queue-panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.queue-hint {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 4px 0 12px;
+}
+.queue-header-controls {
+  margin-bottom: 10px;
+}
+.queue-recover-btn {
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 14px;
+}
+.queue-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 6px;
+}
+.queue-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  background: #edf2ef;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.queue-chip strong {
+  font-size: 16px;
+  color: var(--ink);
+}
+.queue-chip-待核 {
+  background: #fdf3e7;
+  border-color: #e3b783;
+  color: #8a5418;
+}
+.queue-chip-已落地,
+.queue-chip-待提交 {
+  background: #e7f3ee;
+  border-color: #9cc9b8;
+  color: #166554;
+}
+.queue-chip-失败可续 {
+  background: #fbeceb;
+  border-color: #dfa3a0;
+  color: #a22b28;
+}
+.queue-message {
+  min-height: 1.4em;
+  font-size: 14px;
+}
+.queue-message.error {
+  color: #a22b28;
+}
+.queue-list {
+  margin-top: 6px;
+}
+.queue-item[data-status="needs_verification"] {
+  border-left: 4px solid #bc7223;
+  padding-left: 12px;
+  background: #fdf8f1;
+  border-radius: 0 10px 10px 0;
+}
+.queue-item[data-status="succeeded"] {
+  opacity: 0.92;
+}
+.queue-item-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+.queue-status {
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 2px 10px;
+  white-space: nowrap;
+}
+.queue-status-pending {
+  background: #e3ece9;
+  color: #2f5d54;
+}
+.queue-status-verifying,
+.queue-status-submitting {
+  background: #e8eef7;
+  color: #274b7a;
+}
+.queue-status-succeeded {
+  background: #dcefe7;
+  color: #166554;
+}
+.queue-status-needs_verification {
+  background: #f7e3cb;
+  color: #8a5418;
+}
+.queue-status-failed {
+  background: #f6dcdb;
+  color: #a22b28;
+}
+.queue-item-content {
+  margin: 6px 0 2px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.queue-item-meta {
+  display: block;
+}
+.queue-item-error {
+  color: #a22b28;
+  font-size: 13px;
+  margin: 4px 0;
+}
+.queue-item-actions {
+  margin-top: 8px;
+  gap: 8px;
+}
+.queue-item-actions button {
+  min-height: 38px;
+  padding: 7px 14px;
+  font-size: 14px;
+}
+.queue-verify-hint,
+.queue-done-hint {
+  font-size: 13px;
+  align-self: center;
+}
+.queue-empty {
+  color: var(--muted);
+  font-size: 14px;
+  padding: 10px 0;
+}
+@media (max-width: 520px) {
+  .queue-item-actions button {
+    flex-grow: 1;
+  }
+}

@@ -1,11 +1,18 @@
 import { $, list, action, notify } from "./client.js";
-const database = new Promise((resolve, reject) => {
-  const request = indexedDB.open("field-notebook-v1", 1);
-  request.onupgradeneeded = () =>
-    request.result.createObjectStore("observations", { keyPath: "id" });
-  request.onsuccess = () => resolve(request.result);
-  request.onerror = () => reject(request.error);
-});
+import { openNotebookDatabase, queueEngine } from "./queue-engine.js";
+import { bootstrapQueuePanel } from "./queue-panel.js";
+
+// 与队列引擎共用 v2 数据库连接：v2 升级会增量建立 queue 等存储，
+// observations（v1 观察日志）保持原结构与数据不变。
+const database = openNotebookDatabase();
+let queuePanel = null;
+bootstrapQueuePanel()
+  .then((panel) => {
+    queuePanel = panel;
+  })
+  .catch((e) =>
+    notify(`队列面板初始化失败：${e instanceof Error ? e.message : "未知错误"}`, true),
+  );
 async function records() {
   const db = await database;
   return new Promise((resolve, reject) => {
@@ -94,13 +101,43 @@ action($("form"), "submit", async () => {
   saveDraft();
   if (!draft.site.trim() || !draft.note.trim())
     throw new Error("请填写点位和笔记");
-  await store({ ...draft, created: new Date().toISOString() });
+  // 先固化本次草稿的旧身份与原字段：观察日志沿用 draft.id 作为主键，
+  // 队列记录必须使用同一个 draftId，恢复/重提时不得换新身份。
+  const submittedDraft = draft;
+  const created = new Date().toISOString();
+  await store({ ...submittedDraft, created });
+  try {
+    await queueEngine.enqueueDraft({
+      draftId: submittedDraft.id,
+      moduleKey: "desk-observation",
+      payload: {
+        site: submittedDraft.site,
+        note: submittedDraft.note,
+        point: submittedDraft.point ?? null,
+        created,
+      },
+      source: "desk-form",
+      sourceRef: `observations:${submittedDraft.id}`,
+    });
+    // 立即按身份走一次核对/提交；失败只影响队列状态，不影响本机已保存的日志。
+    queueEngine
+      .recover({ onlyDraftId: submittedDraft.id })
+      .then(() => queuePanel?.render().catch(() => {}))
+      .catch((error) =>
+        notify(
+          `队列稍后可继续：${error instanceof Error ? error.message : "恢复未完成"}`,
+          true,
+        ),
+      );
+  } catch (error) {
+    console.warn("离线队列入队失败", error);
+  }
   draft = { id: crypto.randomUUID(), point: null };
   $("form").reset();
   $("location").textContent = coordinates(null);
   saveDraft();
   await refresh();
-  notify("已保存在这台设备");
+  notify("已保存在这台设备，并进入携带草稿身份的离线队列");
 });
 action($("export"), "click", async () => {
   const url = URL.createObjectURL(
